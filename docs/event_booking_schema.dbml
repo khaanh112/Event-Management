@@ -1,0 +1,161 @@
+Project event_booking_system {
+  database_type: "PostgreSQL"
+  Note: '''
+  Hệ thống đặt chỗ sự kiện nghệ thuật.
+  Import file này vào https://dbdiagram.io để visual database/ERD.
+  '''
+}
+
+Table events {
+  event_id int [pk, increment]
+  event_code varchar(50) [not null, unique, note: "Mã sự kiện"]
+  event_name varchar(255) [not null]
+  description text
+  status varchar(20) [not null, note: "draft/open/closed/cancelled"]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table cities {
+  city_id int [pk, increment]
+  city_name varchar(150) [not null, unique]
+}
+
+Table venues {
+  venue_id int [pk, increment]
+  city_id int [not null]
+  venue_name varchar(255) [not null]
+  address varchar(500)
+  capacity int [not null, note: "Sức chứa phải > 0"]
+
+  indexes {
+    (city_id, venue_name) [unique]
+  }
+}
+
+Table event_venues {
+  event_venue_id int [pk, increment]
+  event_id int [not null]
+  venue_id int [not null]
+  status varchar(20) [not null, note: "open/closed/cancelled"]
+
+  indexes {
+    (event_id, venue_id) [unique]
+  }
+}
+
+Table event_dates {
+  event_date_id int [pk, increment]
+  event_venue_id int [not null]
+  start_datetime timestamp [not null]
+  end_datetime timestamp [not null]
+  status varchar(20) [not null, note: "open/closed/cancelled"]
+}
+
+Table ticket_types {
+  ticket_type_id int [pk, increment]
+  type_name varchar(100) [not null, unique, note: "VIP, hạng A, hạng B..."]
+  is_vip_invite boolean [not null, default: false, note: "Vé mời/VIP miễn phí"]
+}
+
+Table event_ticket_configs {
+  config_id int [pk, increment]
+  event_venue_id int [not null]
+  ticket_type_id int [not null]
+  price decimal(12,2) [not null, default: 0]
+  total_quantity int [not null]
+  remaining_quantity int [not null]
+
+  indexes {
+    (event_venue_id, ticket_type_id) [unique]
+  }
+
+  Note: "Tổng total_quantity của cùng một event_venue không được vượt venues.capacity."
+}
+
+Table bookings {
+  booking_id int [pk, increment]
+  booking_code varchar(50) [not null, unique]
+  booker_name varchar(255) [not null]
+  phone varchar(30) [not null]
+  email varchar(255) [not null]
+  event_date_id int [not null]
+  status varchar(20) [not null, note: "pending/paid/failed/cancelled/refunded"]
+  total_amount decimal(12,2) [not null, default: 0]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table booking_items {
+  booking_item_id int [pk, increment]
+  booking_id int [not null]
+  config_id int [not null]
+  quantity int [not null]
+  unit_price decimal(12,2) [not null]
+}
+
+Table payments {
+  payment_id int [pk, increment]
+  booking_id int [not null]
+  payment_method varchar(50) [not null]
+  transaction_code varchar(100) [unique]
+  status varchar(20) [not null, note: "pending/paid/failed/expired/refunded"]
+  paid_at timestamp
+  refund_account_name varchar(255)
+  refund_account_number varchar(100)
+  refund_bank_name varchar(255)
+}
+
+Table e_tickets {
+  e_ticket_id int [pk, increment]
+  booking_item_id int [not null]
+  ticket_code varchar(100) [not null, unique]
+  qr_code varchar(500) [not null]
+  status varchar(20) [not null, note: "valid/used/cancelled/refunded"]
+}
+
+Table performers {
+  performer_id int [pk, increment]
+  performer_name varchar(255) [not null]
+  phone varchar(30)
+  email varchar(255)
+}
+
+Table event_performers {
+  event_performer_id int [pk, increment]
+  event_venue_id int [not null]
+  performer_id int [not null]
+  role varchar(100) [not null]
+
+  indexes {
+    (event_venue_id, performer_id, role) [unique]
+  }
+}
+
+Table event_performer_backups {
+  backup_id int [pk, increment]
+  event_performer_id int [not null]
+  backup_performer_id int [not null]
+  backup_order int [not null, note: "Chỉ nhận 1 hoặc 2"]
+
+  indexes {
+    (event_performer_id, backup_order) [unique]
+    (event_performer_id, backup_performer_id) [unique]
+  }
+
+  Note: "Mỗi event_performer phải có đúng 2 backup và backup_performer_id không được trùng performer chính."
+}
+
+Ref: venues.city_id > cities.city_id
+Ref: event_venues.event_id > events.event_id
+Ref: event_venues.venue_id > venues.venue_id
+Ref: event_dates.event_venue_id > event_venues.event_venue_id
+Ref: event_ticket_configs.event_venue_id > event_venues.event_venue_id
+Ref: event_ticket_configs.ticket_type_id > ticket_types.ticket_type_id
+Ref: bookings.event_date_id > event_dates.event_date_id
+Ref: booking_items.booking_id > bookings.booking_id
+Ref: booking_items.config_id > event_ticket_configs.config_id
+Ref: payments.booking_id > bookings.booking_id
+Ref: e_tickets.booking_item_id > booking_items.booking_item_id
+Ref: event_performers.event_venue_id > event_venues.event_venue_id
+Ref: event_performers.performer_id > performers.performer_id
+Ref: event_performer_backups.event_performer_id > event_performers.event_performer_id
+Ref: event_performer_backups.backup_performer_id > performers.performer_id
